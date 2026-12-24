@@ -87,6 +87,12 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Alternatives:** flake8 + Black + isort (three tools), pylint (slow, noisy). Prettier does not handle Python.
 - **Status:** Accepted.
 
+## D17: Four verdicts in the understand step
+- **Why:** Questions about the dataset or app ("what tables exist?", "how is *late* defined?") need an answer but no SQL. Without a dedicated verdict they get forced into SQL generation (wasted calls, odd queries) or refused wrongly. Keeping `out_of_scope` separate also lets us refuse data the dataset lacks (customer age) with a helpful message.
+- **Alternatives:** Three verdicts (everything non-SQL becomes out of scope: unhelpful); let the SQL step decide (puts routing in the wrong place).
+- **Trade-off:** The understand prompt must see the schema prompt and data notes, so it is larger.
+- **Status:** Accepted.
+
 ## Open questions
 - Which extra beyond the eval set (semantic review search, chart)?
 - Exact value of `MAX_SQL_RETRIES` (start at 2).

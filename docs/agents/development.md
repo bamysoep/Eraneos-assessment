@@ -3,7 +3,7 @@
 ## Setup
 1. `python -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt`
 2. Copy `.env.example` to `.env`, set `ANTHROPIC_API_KEY`.
-3. `python scripts/load_data.py` (needs Kaggle access via `kagglehub`).
+3. `python -m scripts.load_data` (needs Kaggle access via `kagglehub`).
 4. `streamlit run app.py`
 
 ## Code quality

@@ -60,7 +60,11 @@ Three single-purpose LLM steps, each with a Pydantic request/response model, plu
 
 1. **Understand** (`understand.py`)
    Input: user question + chat history.
-   Output: `QuestionAnalysis` — verdict (`answerable` | `needs_clarification` | `out_of_scope`), a **standalone question** (history resolved, so step 2 needs no history), a clarifying question when needed, and stated assumptions.
+   Output: `QuestionAnalysis` — verdict, a **standalone question** (history resolved, so step 2 needs no history), a clarifying question or direct answer when needed, and stated assumptions. Verdicts:
+   - `answerable_with_sql` — needs the data; continues to step 2.
+   - `answerable_without_sql` — about the dataset or app itself (tables, columns, metric definitions, what the app can do, greetings). Answered directly from the schema prompt and `data_notes.md`; steps 2–3 are skipped.
+   - `needs_clarification` — ambiguous; returns a clarifying question.
+   - `out_of_scope` — unrelated to the data (weather) or data the dataset doesn't contain (customer age); refuses and, where possible, says what the data does offer.
 2. **Generate SQL** (`generate_sql.py`)
    Input: standalone question, schema prompt, optional previous SQL + error.
    Output: `SqlQuery` — SQL and short rationale.
@@ -79,7 +83,7 @@ Three single-purpose LLM steps, each with a Pydantic request/response model, plu
 On error, step 2 is retried with the error message, up to `MAX_SQL_RETRIES` (default 2).
 
 ```bash
-question + history ─► understand ─► [clarify / refuse → UI]
+question + history ─► understand ─► [direct answer / clarify / refuse → UI]
                           │ standalone question
                           ▼
                      generate_sql ─► executor ─► error? ─► retry generate_sql (bounded)
@@ -107,7 +111,8 @@ question + history ─► understand ─► [clarify / refuse → UI]
 
 `evals/questions.yaml`, 8–10 questions, each with an expected *behaviour*:
 
-- `answer` with a check (value or SQL property, e.g. "uses `customer_unique_id`", "filters delivered"),
+- `answer` (with SQL) with a check (value or SQL property, e.g. "uses `customer_unique_id`", "filters delivered"),
+- `answer_no_sql` (schema and definition questions; assert no SQL was run),
 - `clarify` (ambiguous or date-relative questions),
 - `refuse` (out of scope, destructive).
 

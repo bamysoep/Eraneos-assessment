@@ -14,7 +14,7 @@ Shared vocabulary for code, prompts and docs. Use these terms consistently, incl
 
 ## App terms
 
-- **Question analysis** — output of step 1: verdict (`answerable`, `needs_clarification`, `out_of_scope`), a standalone rewritten question, and stated assumptions.
+- **Question analysis** — output of step 1: verdict (`answerable_with_sql`, `answerable_without_sql`, `needs_clarification`, `out_of_scope`), a standalone rewritten question, and stated assumptions.
 - **Standalone question** — the user's question rewritten so it needs no chat history (resolves "and for 2017?").
 - **Schema prompt** — table/column/join-key text plus `data_notes.md`, given to the SQL step.
 - **Executor** — the only code that runs SQL: validates, runs read-only, enforces row limit and timeout.

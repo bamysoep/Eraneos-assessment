@@ -6,7 +6,7 @@ Natural-language question → SQL → result → explanation, over the Olist Bra
 
 ```bash
 pip install -r requirements-dev.txt
-python scripts/load_data.py         # download Kaggle CSVs, build data/olist.duckdb
+python -m scripts.load_data         # download Kaggle CSVs, build data/olist.duckdb
 streamlit run app.py                # chat UI
 python -m evals.run                 # run the eval set against the pipeline
 pytest                              # unit tests (no LLM calls)
