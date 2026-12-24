@@ -101,7 +101,7 @@ Format: **Decision** — Why — Alternatives considered — Status.
 
 ## D18: Interfaces for the LLM and the database (strategy pattern)
 
-- **Why:** Partner review feedback. The pipeline depends on small abstract base classes (`abc.ABC`: `LLMClient`, `Database`), not on `anthropic` or `duckdb`. Shows extensibility (swap Claude for another model, DuckDB for Postgres by adding one class), and enables tests and evals with a fake LLM and no network. Builds on the "keep LLM calls in one module" constraint of D7.
+- **Why:** The pipeline depends on small abstract base classes (`abc.ABC`: `LLMClient`, `Database`), not on `anthropic` or `duckdb`. Shows extensibility (swap Claude for another model, DuckDB for Postgres by adding one class), and enables tests and evals with a fake LLM and no network. Builds on the "keep LLM calls in one module" constraint of D7.
 - **Why ABC, not Protocol:** the contract is explicit and enforced at runtime. A class that forgets an abstract method cannot be instantiated, and `isinstance` works. The cost is inheritance, which is acceptable for a handful of small interfaces. Protocol (structural typing) would also work and needs no inheritance.
 - **Details:** `Database` exposes `dialect` (a `Dialect` enum whose values are sqlglot dialect names, so a typo fails a test, not the first query), so sqlglot validation is not hard-wired to DuckDB; DuckDB-specific hardening (D9, D10) lives in its implementation. Dependencies are injected via the pipeline constructor and wired in one place.
 - **Alternatives:** Concrete classes only (simpler, but harder to test and swap); `typing.Protocol` (no inheritance, but conformance is only checked by a type checker).
@@ -110,14 +110,14 @@ Format: **Decision** — Why — Alternatives considered — Status.
 
 ## D19: All prompts in one module, composed from shared blocks
 
-- **Why:** Partner review feedback. Scattered prompt files make it hard to see what the model is told and let rules drift (the same grounding rule copied three times). One `prompts.py` with reusable blocks and one composer per step keeps a single source of truth (DRY) and makes prompt review and eval-driven iteration easier.
+- **Why:** Scattered prompt files make it hard to see what the model is told and let rules drift (the same grounding rule copied three times). One `prompts.py` with reusable blocks and one composer per step keeps a single source of truth (DRY) and makes prompt review and eval-driven iteration easier.
 - **Note:** `data_notes.md` stays as data knowledge that `prompts.py` embeds, and is the single source for metric definitions (the glossary only points to it). Verdict names and the allowed `grounded_in` sources are read from the models, so prompts cannot drift from the code.
 - **Alternatives:** Markdown prompt files (nicer to edit long text, but scattered); a prompt template library (extra dependency).
 - **Status:** Accepted.
 
 ## D20: Grounding rules and checks against hallucination
 
-- **Why:** Partner review feedback: the typical failure is routing to "answer without a query" and then letting the answering step make something up. Defences: grounded context only, a mandatory `grounded_in` citation field, router bias towards SQL, a programmatic check that numbers in an answer appear in the result rows, and dedicated eval cases. Full list in `design.md`.
+- **Why:** The typical failure is routing to "answer without a query" and then letting the answering step make something up. Defences: grounded context only, a mandatory `grounded_in` citation field, router bias towards SQL, a programmatic check that numbers in an answer appear in the result rows, and dedicated eval cases. Full list in `design.md`.
 - **Alternatives:** Trust the prompt alone (not enough); a second LLM as verifier (more cost and latency; fallback if the programmatic check proves too weak).
 - **Trade-off:** Some valid no-SQL answers will be rejected in favour of a safe fallback. Accepted: a refusal is cheaper than a wrong claim.
 - **How the number check works (`grounding.py`):** a number in an answer is allowed only if it appears in something we gave the model: result rows as the model saw them, the question, the SQL and the row count (answers with data), or schema, data notes, app capabilities and question (answers without SQL). Rounded forms are accepted at the written precision (4.0864 allows 4.09, 4.1 and 4, not 4.5 or 97 for 96.478). Digits inside strings count too (dates, ids).
@@ -133,13 +133,13 @@ Format: **Decision** — Why — Alternatives considered — Status.
 
 ## D21: Semantic review search, if built, uses an in-memory vector store behind interfaces
 
-- **Why:** Partner review feedback. Embedding the reviews at startup and searching with numpy cosine similarity needs no extra service, which is the simplest thing that works for a prototype; `Embedder` and `VectorStore` interfaces make swapping in a hosted store a one-class change. Cache embeddings to disk to limit the startup cost.
+- **Why:** Embedding the reviews at startup and searching with numpy cosine similarity needs no extra service, which is the simplest thing that works for a prototype; `Embedder` and `VectorStore` interfaces make swapping in a hosted store a one-class change. Cache embeddings to disk to limit the startup cost.
 - **Open detail:** embedding model. Anthropic has no embeddings API, and reviews are Portuguese, so a local multilingual model (e.g. via sentence-transformers) is the likely choice; it adds a heavy dependency and is a new skill.
 - **Status:** Accepted as a design; implementation optional.
 
 ## D22: Factories compose the services; strategies handle the verdicts
 
-- **Why:** Partner feedback asked for extensibility. Interfaces alone still leave "who builds what" scattered. A factory module is the single composition root: backends are chosen by name from config, so swapping needs no code change in the app. Verdict handling as strategies replaces a `match` in the pipeline, keeps each behaviour small and separately testable, and a new behaviour is a new class.
+- **Why:** Extensibility needs more than interfaces: they still leave "who builds what" scattered. A factory module is the single composition root: backends are chosen by name from config, so swapping needs no code change in the app. Verdict handling as strategies replaces a `match` in the pipeline, keeps each behaviour small and separately testable, and a new behaviour is a new class.
 - **Alternatives:** Build objects directly in `app.py` (simpler, but every entry point repeats the wiring); a dependency-injection framework (overkill); keep the `match` on verdict (fine for four cases, but it grows).
 - **Risk:** Over-engineering for a prototype. Mitigation: registries are plain dicts, strategies are tiny classes, no framework.
 - **Status:** Accepted.
