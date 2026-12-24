@@ -129,6 +129,14 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Risk:** Over-engineering for a prototype. Mitigation: registries are plain dicts, strategies are tiny classes, no framework.
 - **Status:** Accepted.
 
+## D23: Result values are converted once, in the explain layer
+
+- **Why:** `QueryResult.rows` holds raw DuckDB values (`Decimal`, `datetime`, `None`). The explain prompt and the number-grounding check (D20) both read these rows. If each formats values on its own, a correct answer can fail the check ("58.90" in the rows, "58.9" in the answer).
+- **Decision:** One function in `explain.py` turns rows into plain JSON-safe values and is the only place rows are formatted for an LLM or for the check: `Decimal` and `float` become numbers rounded to 2 decimals, `datetime`/`date` become ISO strings, `None` stays null. The grounding check compares numbers after the same rounding, so it tolerates the model rounding further (e.g. 58.9 vs 58.90, 4.09 vs 4.1).
+- **Not in the database layer:** `Database` keeps returning real types. The UI table displays them as they are, and another backend may return different types.
+- **Alternatives:** Convert inside `run_select` (loses type information for the UI and hides the rule in the database); let the model format values (error-prone, hard to check).
+- **Status:** Accepted; implemented together with `explain.py`.
+
 ## Open questions
 - Which extra beyond the eval set (semantic review search, chart)?
 - Exact value of `MAX_SQL_RETRIES` (start at 2) and `QUERY_TIMEOUT_S` (start at 10).
