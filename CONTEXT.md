@@ -1,0 +1,23 @@
+# Olist Talk-With-Your-Data — Domain Glossary
+
+Shared vocabulary for code, prompts and docs. Use these terms consistently, including in LLM prompts.
+
+## Data terms
+
+- **Order** — one row in `orders`. Has a status and several timestamps. Dates in the dataset span roughly 2016–2018, so "now" is not today.
+- **Customer** — ambiguous on purpose. `customer_id` is generated per order; `customer_unique_id` identifies a real person. "Repeat customer" must use `customer_unique_id`.
+- **Review** — one row in `order_reviews`, score 1–5, optional free-text comment (Portuguese). An order can have more than one review.
+- **Delivered order** — `order_status = 'delivered'`. Most metrics should filter on this; say so when they do.
+- **Late order** — `order_delivered_customer_date > order_estimated_delivery_date`. Null delivery date means not late, just undelivered.
+- **Revenue** — must be defined explicitly. Default: `SUM(order_items.price)` on delivered orders (excludes freight). State the definition in every revenue answer.
+- **Category** — `product_category_name` is Portuguese; use `product_category_name_translation` for English.
+
+## App terms
+
+- **Question analysis** — output of step 1: verdict (`answerable`, `needs_clarification`, `out_of_scope`), a standalone rewritten question, and stated assumptions.
+- **Standalone question** — the user's question rewritten so it needs no chat history (resolves "and for 2017?").
+- **Schema prompt** — table/column/join-key text plus `data_notes.md`, given to the SQL step.
+- **Executor** — the only code that runs SQL: validates, runs read-only, enforces row limit and timeout.
+- **Retry** — re-running the SQL step with the previous error message; bounded by `MAX_SQL_RETRIES`.
+- **Eval set** — `evals/questions.yaml`: questions with expected behaviour (answer, clarify or refuse).
+- **Break attempt** — a deliberate attempt to make the app fail, recorded in `docs/break-log.md`.

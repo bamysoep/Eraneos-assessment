@@ -222,7 +222,8 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Office documents
-*.pdf
-*.docx
-*.xlsx
+# external documents
+assessment.txt
+# Project
+data/
+.env

@@ -1,0 +1,14 @@
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+# E/W = pycodestyle (PEP 8), F = pyflakes, I = isort, B = bugbear,
+# UP = pyupgrade, SIM = simplify, N = pep8-naming, C90 = complexity
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "C90"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
