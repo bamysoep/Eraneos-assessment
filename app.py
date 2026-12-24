@@ -26,8 +26,6 @@ def main() -> None:
             with st.spinner("Thinking..."):
                 result = get_pipeline().ask(question, history)
             st.write(result.message)
-            if result.sql:
-                st.code(result.sql, language="sql")
             if result.result:
                 st.dataframe(
                     pd.DataFrame(result.result.rows, columns=result.result.columns)

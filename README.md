@@ -1,6 +1,6 @@
 # Talk with your data: Olist
 
-Ask questions about the Olist Brazilian e-commerce data in plain English. The app decides what kind of question it is, writes SQL, runs it read-only on DuckDB, and explains the result. It shows the SQL and the table next to every answer, asks when a question is ambiguous, and refuses what the data cannot answer.
+Ask questions about the Olist Brazilian e-commerce data in plain English. The app decides what kind of question it is, writes SQL, runs it read-only on DuckDB, and explains the result. It shows the result table next to every answer (the SQL is kept in the pipeline result but not shown), asks when a question is ambiguous, and refuses what the data cannot answer.
 
 Built for the Eraneos AI engineering assignment (`docs/assessment.md`).
 

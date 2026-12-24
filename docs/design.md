@@ -166,7 +166,7 @@ The main failure mode is routing to `answerable_without_sql` and then letting th
 
 ## Frontend
 
-- Chat on one side; each answer shows the SQL, the result table and the stated assumptions.
+- Chat on one side; each answer shows the result table and the stated assumptions (the SQL is kept in the pipeline result but hidden in the UI).
 - History in `st.session_state`, passed to the understand step.
 - Read-only DuckDB connection created once with `@st.cache_resource`; queries use cursors.
 - Pipeline in a plain module with no Streamlit imports.
