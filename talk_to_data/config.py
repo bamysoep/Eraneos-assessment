@@ -14,8 +14,10 @@ KAGGLE_DATASET = "olistbr/brazilian-ecommerce"
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "anthropic")
 DB_BACKEND = os.environ.get("DB_BACKEND", "duckdb")
 
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 LLM_MODEL = os.environ.get("LLM_MODEL", "claude-sonnet-5-5")
+
+# Thinking tokens count towards max_tokens, so leave room beyond the JSON reply.
+LLM_MAX_TOKENS = 16000
 
 ROW_LIMIT = 1000
 QUERY_TIMEOUT_S = 10.0

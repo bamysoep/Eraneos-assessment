@@ -27,13 +27,13 @@ Natural-language question → SQL → result → natural-language answer, over t
 | Storage | DuckDB (single file `data/olist.duckdb`, built from the Kaggle CSVs with explicit column types) |
 | Data download | `kagglehub.dataset_download` |
 | LLM | Behind an `LLMClient` interface; first implementation: Anthropic SDK directly (D7, D18) |
-| LLM I/O contracts | Pydantic models; structured output via forced tool call (D8) |
+| LLM I/O contracts | Pydantic models; structured output via `messages.parse` (D8) |
 | Database | Behind a `Database` interface; first implementation: DuckDB (D18) |
 | SQL validation | sqlglot, dialect taken from the `Database` (D9) |
 | Vector search (optional extra) | `Embedder` + `VectorStore` interfaces; in-memory implementation first (D21) |
 | Frontend | Streamlit (chat UI + result table) |
 
-New skills claimed: DuckDB, sqlglot, structured output / forced tool use, eval-driven prompt iteration, agentic workflow with context files (CLAUDE.md, CONTEXT.md, decision log).
+New skills claimed: DuckDB, sqlglot, structured outputs (`messages.parse`), eval-driven prompt iteration, agentic workflow with context files (CLAUDE.md, CONTEXT.md, decision log).
 
 ## Folder structure
 
@@ -49,7 +49,7 @@ Each interface carries a class docstring stating why it exists and what contract
 class LLMClient(ABC):
     def complete(self, system: str, messages: list[Message], schema: type[T]) -> T: ...
 
-    # returns a validated Pydantic object; how (forced tool call, JSON mode) is up to the implementation
+    # returns a validated Pydantic object; how (structured outputs, tool call, JSON mode) is up to the implementation
 
 
 class Database(ABC):

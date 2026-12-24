@@ -9,9 +9,9 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class LLMClient(ABC):
-    """Model providers differ in how they return structured output (tool calls,
-    JSON mode). This interface lets the pipeline swap providers through config
-    without touching any step. Implementations must return a validated instance
+    """Model providers differ in how they return structured output (schema-constrained
+    replies, tool calls). This interface lets the pipeline swap providers through
+    config without touching any step. Implementations must return a validated instance
     of the requested schema or raise LLMError, never raw SDK exceptions or text."""
 
     @abstractmethod

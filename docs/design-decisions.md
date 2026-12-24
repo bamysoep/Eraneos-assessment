@@ -46,8 +46,10 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Revisit if:** semantic search over reviews needs ready-made embedding integrations (see D21).
 - **Status:** Accepted.
 
-## D8: Structured output via forced tool call
-- **Why:** Define each Pydantic model's JSON schema as a tool and force `tool_choice` to it; the SDK returns already-structured input, so no parsing of free text. Validate with Pydantic anyway; one repair retry on validation failure.
+## D8: Structured output via the SDK's `messages.parse` (structured outputs)
+- **Why:** Pass the Pydantic model as `output_format`; the API constrains the reply to its JSON schema and the SDK returns a validated instance (`parsed_output`). No parsing of free text. Refusals, truncation (`max_tokens`), API errors and schema failures all become `LLMError`.
+- **Changed from the first plan (forced tool call):** forced `tool_choice` (`any`/`tool`) returns a 400 on Claude Sonnet 5.5 and Opus 5.5, our target models. Structured outputs are also the better fit for an answer-shaped result. No repair retry: the schema is enforced by the API, and the SDK already retries transient failures.
+- **Trade-offs:** The model's thinking tokens count towards `max_tokens` (set to 16000). Effort is left at the model default; tune it with the eval set.
 - **Alternatives:** Ask for JSON in the prompt and `json.loads` (brittle), Instructor/PydanticAI (extra dependency, less visible).
 - **Status:** Accepted.
 
