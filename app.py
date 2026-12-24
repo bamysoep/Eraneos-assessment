@@ -19,9 +19,10 @@ def main() -> None:
     for m in history:
         st.chat_message(m.role).write(m.content)
     if question := st.chat_input("Ask a question about the Olist data"):
-        result = get_pipeline().ask(question, history)
         st.chat_message("user").write(question)
         with st.chat_message("assistant"):
+            with st.spinner("Thinking..."):
+                result = get_pipeline().ask(question, history)
             st.write(result.message)
             if result.sql:
                 st.code(result.sql, language="sql")
