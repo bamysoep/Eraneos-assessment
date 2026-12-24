@@ -30,7 +30,9 @@ class QuestionAnalysis(BaseModel):
         description="Question rewritten without chat history"
     )
     clarifying_question: str | None = None
-    refusal: str | None = Field(None, description="Shown to the user when out of scope")
+    refusal: str | None = Field(
+        default=None, description="Shown to the user when out of scope"
+    )
     assumptions: list[str] = []
 
 
