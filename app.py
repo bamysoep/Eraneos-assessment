@@ -1,5 +1,6 @@
 """Streamlit UI. Wires implementations into the pipeline; no business logic here."""
 
+import pandas as pd
 import streamlit as st
 
 from talk_to_data.factory import create_pipeline
@@ -25,7 +26,9 @@ def main() -> None:
             if result.sql:
                 st.code(result.sql, language="sql")
             if result.result:
-                st.dataframe(result.result.rows, column_config=None)
+                st.dataframe(
+                    pd.DataFrame(result.result.rows, columns=result.result.columns)
+                )
         history += [
             Message(role="user", content=question),
             Message(role="assistant", content=result.message),
