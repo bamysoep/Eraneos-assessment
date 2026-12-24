@@ -4,6 +4,8 @@ The pipeline picks the strategy for the analysis verdict; each strategy knows ho
 to turn a QuestionAnalysis into a PipelineResult.
 """
 
+import logging
+import time
 from abc import ABC, abstractmethod
 
 from talk_to_data import config
@@ -18,6 +20,8 @@ from talk_to_data.models import (
     QuestionAnalysis,
     Verdict,
 )
+
+logger = logging.getLogger(__name__)
 
 SQL_FAILED = "I couldn't get a working query for that question. Try rephrasing it."
 
@@ -69,15 +73,27 @@ class SqlStrategy(AnswerStrategy):
 
     def _run_with_retries(self, question: str) -> tuple[str, QueryResult | None]:
         sql, error = None, None
-        for _ in range(config.MAX_SQL_RETRIES + 1):
+        for attempt in range(1, config.MAX_SQL_RETRIES + 2):
             previous = sql
             sql = generate_sql(self._llm, self._db, question, previous, error).sql
+            logger.info("sql attempt %d: %s", attempt, " ".join(sql.split()))
+            started = time.monotonic()
             try:
-                return sql, self._db.run_select(
+                result = self._db.run_select(
                     sql, row_limit=config.ROW_LIMIT, timeout_s=config.QUERY_TIMEOUT_S
                 )
             except QueryError as e:
+                logger.warning("sql attempt %d failed: %s", attempt, e)
                 error = str(e)
+            else:
+                logger.info(
+                    "query ok in %.2fs: %d rows, truncated=%s",
+                    time.monotonic() - started,
+                    len(result.rows),
+                    result.truncated,
+                )
+                return sql, result
+        logger.warning("giving up on SQL after %d attempts", config.MAX_SQL_RETRIES + 1)
         return sql or "", None
 
 

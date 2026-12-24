@@ -17,6 +17,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from talk_to_data.grounding import allowed_numbers, matches
+from talk_to_data.logging_setup import configure_logging
 from talk_to_data.models import Message, PipelineResult, Verdict
 from talk_to_data.pipeline import Pipeline
 
@@ -149,6 +150,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--only", nargs="+", metavar="ID", help="run only these cases")
     args = parser.parse_args(argv)
     cases = [c for c in load_cases() if not args.only or c.id in args.only]
+    configure_logging()
     from talk_to_data.factory import create_pipeline  # needs a key and the database
 
     outcomes = run_evals(create_pipeline(), cases)

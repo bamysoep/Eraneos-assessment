@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from talk_to_data.factory import create_pipeline
+from talk_to_data.logging_setup import configure_logging
 from talk_to_data.models import Message
 from talk_to_data.pipeline import Pipeline
 
@@ -14,6 +15,7 @@ def get_pipeline() -> Pipeline:
 
 
 def main() -> None:
+    configure_logging()
     st.title("Talk with your data: Olist")
     history: list[Message] = st.session_state.setdefault("history", [])
     for m in history:

@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -8,6 +9,8 @@ from talk_to_data.db.base import Database
 from talk_to_data.grounding import allowed_numbers, ungrounded_numbers
 from talk_to_data.llm.base import LLMClient
 from talk_to_data.models import Answer, Message, QueryResult, QuestionAnalysis
+
+logger = logging.getLogger(__name__)
 
 FALLBACK = (
     "I can't answer that reliably from the context I have. "
@@ -52,12 +55,14 @@ def explain_with_data(
         [v for row in rows for v in row], question, sql, str(len(result.rows))
     )
     messages = [Message(role="user", content=message)]
-    for _ in range(2):
+    for attempt in range(1, 3):
         answer = llm.complete(prompts.explain_prompt(), messages, Answer)
         bad = ungrounded_numbers(answer.text, allowed)
         if not bad:
             return answer
+        logger.warning("explain attempt %d: numbers not in the data: %s", attempt, bad)
         messages = [*messages, *_correction(answer, bad)]
+    logger.warning("explain gave up; showing the unverified-figures message")
     return Answer(text=UNVERIFIED, grounded_in=["query_result"])
 
 
@@ -82,6 +87,7 @@ def answer_without_sql(
     answer = llm.complete(system, [Message(role="user", content=question)], Answer)
     context = [schema, prompts.data_notes(), prompts.APP_CAPABILITIES, question]
     if not _grounded_without_sql(answer, allowed_numbers([], *context)):
+        logger.warning("no-SQL answer was not grounded; using the fallback")
         return Answer(text=FALLBACK, grounded_in=["app_capabilities"])
     return answer
 
