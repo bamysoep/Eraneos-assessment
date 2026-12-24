@@ -23,7 +23,7 @@ Natural-language question → SQL → result → natural-language answer, over t
 ## Stack
 
 | Concern | Choice |
-|---|---|
+| --- | --- |
 | Storage | DuckDB (single file `data/olist.duckdb`, built from the Kaggle CSVs with explicit column types) |
 | Data download | `kagglehub.dataset_download` |
 | LLM | Behind an `LLMClient` interface; first implementation: Anthropic SDK directly (D7, D18) |
@@ -140,7 +140,7 @@ Two patterns, each used where behaviour varies:
 - **Factory (`factory.py`, the composition root).** `create_llm()`, `create_database()` and `create_pipeline()` read `LLM_PROVIDER` and `DB_BACKEND` from config, look the name up in a registry (`LLM_BACKENDS`, `DB_BACKENDS`) and build the implementation. Builders import lazily, so an unused backend's dependencies are never loaded. An unknown name fails fast with the list of available names. `app.py` and the eval runner call `create_pipeline()` and nothing else. Adding Postgres or another model means one new class plus one registry entry.
 - **Strategy (`answering.py`).** The four verdicts are four interchangeable `AnswerStrategy` classes: `SqlStrategy` (generate, run with bounded retries, explain), `NoSqlStrategy`, `ClarifyStrategy`, `RefuseStrategy`. The pipeline understands the question, then looks up the strategy for the verdict and calls `handle()`. No `if/elif` chain on verdicts, and a test asserts every verdict has a strategy. The interfaces (`LLMClient`, `Database`, `VectorStore`) are the same pattern one level down: interchangeable backends behind one contract.
 
-```
+```bash
 create_pipeline() ──► Pipeline(llm, db, strategies)
                           │ understand(question) ─► verdict
                           └─► strategies[verdict].handle(analysis) ─► PipelineResult
