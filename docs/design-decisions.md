@@ -116,6 +116,14 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Why:** Partner review feedback: the typical failure is routing to "answer without a query" and then letting the answering step make something up. Defences: grounded context only, a mandatory `grounded_in` citation field, router bias towards SQL, a programmatic check that numbers in an answer appear in the result rows, and dedicated eval cases. Full list in `design.md`.
 - **Alternatives:** Trust the prompt alone (not enough); a second LLM as verifier (more cost and latency; fallback if the programmatic check proves too weak).
 - **Trade-off:** Some valid no-SQL answers will be rejected in favour of a safe fallback. Accepted: a refusal is cheaper than a wrong claim.
+- **How the number check works (`grounding.py`):** a number in an answer is allowed only if it appears in something we gave the model: result rows as the model saw them, the question, the SQL and the row count (answers with data), or schema, data notes, app capabilities and question (answers without SQL). Rounded forms are accepted at the written precision (4.0864 allows 4.09, 4.1 and 4, not 4.5 or 97 for 96.478). Digits inside strings count too (dates, ids).
+- **What it does not do:**
+  - It checks that a number exists somewhere in the data, not that it is used correctly: two real numbers swapped in a sentence both pass.
+  - A figure the model derives itself (a percentage, a sum) is flagged even when correct; the prompt tells it to use only numbers from the rows.
+  - It reads digits only: "three", "half" or "a dozen" slip through.
+  - It is permissive on purpose: digits inside dates, ids and the SQL are allowed, so a coincidence can pass (an answer saying "10 orders" because a date contains 10).
+  - It says nothing about claims without numbers (causes, trends in words). The prompt forbids them and the evals check for them.
+- **Revisit if:** the evals show many false alarms (allow derived numbers, e.g. percentages from two rows) or missed errors (allow only numeric cells, or add an LLM verifier).
 - **Status:** Accepted.
 
 ## D21: Semantic review search, if built, uses an in-memory vector store behind interfaces

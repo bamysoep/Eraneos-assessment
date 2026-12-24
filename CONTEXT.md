@@ -4,13 +4,15 @@ Shared vocabulary for code, prompts and docs. Use these terms consistently, incl
 
 ## Data terms
 
-- **Order** — one row in `orders`. Has a status and several timestamps. Dates in the dataset span roughly 2016–2018, so "now" is not today.
-- **Customer** — ambiguous on purpose. `customer_id` is generated per order; `customer_unique_id` identifies a real person. "Repeat customer" must use `customer_unique_id`.
-- **Review** — one row in `order_reviews`, score 1–5, optional free-text comment (Portuguese). An order can have more than one review.
-- **Delivered order** — `order_status = 'delivered'`. Most metrics should filter on this; say so when they do.
-- **Late order** — `order_delivered_customer_date > order_estimated_delivery_date`. Null delivery date means not late, just undelivered.
-- **Revenue** — must be defined explicitly. Default: `SUM(order_items.price)` on delivered orders (excludes freight). State the definition in every revenue answer.
-- **Category** — `product_category_name` is Portuguese; use `product_category_name_translation` for English.
+Exact definitions, column names and data quirks live in `talk_to_data/data_notes.md`. It is the single source and is also fed to the prompts. This glossary only names the concepts.
+
+- **Order** — one row in `orders`, with a status and several timestamps. The data covers roughly 2016–2018, so "now" is not today.
+- **Customer** — ambiguous on purpose: a customer id is per order, a person has a separate unique id.
+- **Review** — one row in `order_reviews`, with a 1–5 score and an optional Portuguese comment. An order can have several.
+- **Delivered order** — an order whose status is `delivered`. Most metrics filter on this and say so.
+- **Late order** — delivered after the estimated delivery date.
+- **Revenue** — must be defined explicitly in every answer that uses it.
+- **Category** — a product category, stored in Portuguese with an English translation table.
 
 ## App terms
 
