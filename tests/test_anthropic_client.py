@@ -75,6 +75,19 @@ def test_api_errors_become_llm_errors_without_leaking_details():
     assert info.value.__cause__ is error
 
 
+def test_missing_credentials_become_an_llm_error_with_a_hint():
+    error = TypeError("Could not resolve authentication method. Expected api_key")
+    client, _ = make_client(error=error)
+    with pytest.raises(LLMError, match="ANTHROPIC_API_KEY"):
+        ask(client)
+
+
+def test_other_type_errors_are_not_hidden():
+    client, _ = make_client(error=TypeError("unsupported operand"))
+    with pytest.raises(TypeError):
+        ask(client)
+
+
 def test_schema_validation_failures_become_llm_errors():
     with pytest.raises(ValidationError) as invalid:
         Reply.model_validate({"text": 1})

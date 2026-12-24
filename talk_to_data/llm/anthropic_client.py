@@ -7,6 +7,11 @@ from talk_to_data import config
 from talk_to_data.llm.base import LLMClient, T
 from talk_to_data.models import LLMError, Message
 
+NO_CREDENTIALS = (
+    "No Anthropic credentials found. Set ANTHROPIC_API_KEY in .env or run "
+    "`ant auth login`."
+)
+
 
 class AnthropicClient(LLMClient):
     """LLMClient backed by the Anthropic SDK, using structured outputs (D7, D8).
@@ -50,6 +55,11 @@ class AnthropicClient(LLMClient):
                 messages=params,
                 output_format=schema,
             )
+        except TypeError as e:
+            # The SDK raises a bare TypeError when no credential can be found.
+            if "authentication" not in str(e):
+                raise
+            raise LLMError(NO_CREDENTIALS) from e
         except anthropic.APIError as e:
             raise LLMError(f"Anthropic API error: {type(e).__name__}") from e
         except ValueError as e:  # includes pydantic.ValidationError

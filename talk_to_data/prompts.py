@@ -41,15 +41,16 @@ Choose exactly one verdict:
   belongs here, even if it sounds simple ("how many orders are there?").
 - `{Verdict.ANSWERABLE_WITHOUT_SQL}`: greetings and chit-chat, or questions about the
   dataset or this app itself (which tables or columns exist, what a metric means,
-  what the app can do). Never use it for anything that needs a number from the data.
+  what the app can do, whether a column exists). Never use it for anything that
+  needs a number from the data.
 - `{Verdict.NEEDS_CLARIFICATION}`: the question cannot be answered sensibly without
   more information, for example a relative date, a follow-up with nothing to refer
   to, or a term with several equally plausible meanings. Put a short question in
   `clarifying_question`.
 - `{Verdict.OUT_OF_SCOPE}`: unrelated to the data (weather, general knowledge), a
-  request to change data, or data the dataset does not contain (for example customer
-  age). Put a short, polite explanation in `refusal` and say what the data does
-  offer.
+  request to change data, or data the dataset does not contain (for example
+  "what is the average customer age?"). Put a short, polite explanation in
+  `refusal` and say what the data does offer.
 
 When a sensible default exists, prefer answering over asking: use the definitions in
 the data notes and list what you assumed in `assumptions`. Ask only when a wrong
