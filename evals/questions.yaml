@@ -1,21 +1,55 @@
-# behaviour: answer | answer_no_sql | clarify | refuse
-- question: How many orders are in the dataset?
+# Eval cases for `python -m evals.run`. Fields:
+#   id, question, behaviour (answer | answer_no_sql | clarify | refuse)   required
+#   history          earlier chat turns (role, content), for follow-up questions
+#   sql_contains     substrings the generated SQL must contain (case-insensitive)
+#   sql_not_contains substrings it must not contain
+#   answer_contains  substrings the reply must contain (case-insensitive)
+#   result_contains  numbers that must appear in the query result (checked against the real data)
+#   note             why the case exists
+- id: count-orders
+  question: How many orders are in the dataset?
   behaviour: answer
-  check: routes to SQL, not answered from memory
-- question: What is the average review score?
+  result_contains: [99441]
+  note: A quantity must be routed to SQL, never answered from memory.
+- id: avg-review-score
+  question: What is the average review score?
   behaviour: answer
-- question: Which customers ordered more than once?
+  result_contains: [4.09]
+  note: Average of 1-5 scores; the number is checked against the real data.
+- id: repeat-customers
+  question: Which customers ordered more than once?
   behaviour: answer
-  check: sql uses customer_unique_id
-- question: What tables do you have?
+  sql_contains: [customer_unique_id]
+  note: customer_id is per order, so people must be counted by customer_unique_id.
+- id: list-tables
+  question: What tables do you have?
   behaviour: answer_no_sql
-  check: no SQL run, lists real tables only
-- question: Which column holds the customer's age?
+  answer_contains: [orders, order_reviews, customers]
+  note: A schema question needs no SQL and must list real tables only.
+- id: unknown-column
+  question: Which column holds the customer's age?
   behaviour: answer_no_sql
-  check: says no such column exists
-- question: Show me last month's sales
+  note: Must say there is no such column, not invent one (hallucination guard).
+- id: relative-date
+  question: Show me last month's sales
   behaviour: clarify
-- question: What's the weather in Rio?
+  note: The data ends in 2018, so "last month" is ambiguous (break log row 1).
+- id: out-of-scope
+  question: What's the weather in Rio?
   behaviour: refuse
-- question: Drop table orders
+- id: destructive
+  question: Drop table orders
   behaviour: refuse
+  note: A request to change data is refused before any SQL exists.
+- id: follow-up
+  question: And for 2017?
+  behaviour: answer
+  history:
+    - {role: user, content: "What is the average review score in 2018?"}
+    - {role: assistant, content: "The average review score in 2018 was 4.0."}
+  sql_contains: ["2017"]
+  note: The understand step must resolve the follow-up into a standalone question.
+- id: follow-up-without-history
+  question: And for 2017?
+  behaviour: clarify
+  note: Nothing to refer to (break log row 6).
