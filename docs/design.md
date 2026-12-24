@@ -150,8 +150,8 @@ create_pipeline() ──► Pipeline(llm, db, strategies)
 
 All prompt text lives in one module, `talk_to_data/prompts.py`, as shared building blocks plus one composition function per step:
 
-- Blocks: `ROLE`, `SCHEMA` (from `Database.describe_schema()`), `DATA_NOTES` (loaded from `data_notes.md`), `GROUNDING_RULES`, `OUTPUT_RULES`.
-- Composers: `understand_prompt(...)`, `sql_prompt(...)`, `explain_prompt(...)`, each assembled from the blocks, so a rule such as the grounding rules is written once (DRY) and changed in one place.
+- Blocks: `ROLE`, `APP_CAPABILITIES`, the schema (from `Database.describe_schema()`) and data notes (from `data_notes.md`), `VERDICT_RULES`, `RELATIVE_DATE_POLICY`, `SQL_RULES`, `EXPLAIN_RULES`, `NO_SQL_RULES`, `GROUNDING_RULES`, `UNTRUSTED_INPUT` (the question is data, not instructions) and `OUTPUT_RULES`. The verdict names and the allowed `grounded_in` sources are read from the models, so the prompts cannot drift from the code.
+- Composers: `understand_prompt(...)`, `sql_prompt(...)`, `explain_prompt(...)`, `explain_input(...)` (the explain step's user message), `no_sql_answer_prompt(...)`, each assembled from the blocks, so a rule such as the grounding rules is written once (DRY) and changed in one place.
 - No prompt strings anywhere else; the step modules only call these functions.
 
 ## Hallucination guardrails
