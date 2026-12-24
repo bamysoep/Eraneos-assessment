@@ -53,7 +53,7 @@ class LLMClient(ABC):
 
 
 class Database(ABC):
-    dialect: str  # "duckdb"; used by sqlglot validation
+    dialect: Dialect  # enum, e.g. Dialect.DUCKDB; values are sqlglot dialect names
 
     def describe_schema(self) -> str: ...  # tables, columns, types, date range
     def run_select(
@@ -116,7 +116,9 @@ Three single-purpose LLM steps, each with a Pydantic request/response model, plu
 - Parse with sqlglot (using `Database.dialect`); reject anything that is not a single `SELECT` (or `WITH … SELECT`).
 - DuckDB: open `read_only=True` with `enable_external_access=false`, so `read_csv('/etc/passwd')` and `COPY` fail even if validation misses them.
 - DuckDB: use `conn.cursor()` per query (a shared connection is not thread-safe under Streamlit reruns).
-- Row limit (wrap or append `LIMIT`) and **timeout**: DuckDB has no native query timeout, so run in a worker thread and call `conn.interrupt()` from a timer.
+- Row limit: fetch `row_limit + 1` rows, so `QueryResult.truncated` is known without rewriting the SQL.
+- **Timeout**: DuckDB has no native query timeout, so a `threading.Timer` calls `cursor.interrupt()` after `timeout_s`; the interrupted query raises `QueryError` with advice on simplifying. The cursor is per query, so the connection stays usable afterwards.
+- Settings are locked with `SET lock_configuration = true`, so SQL cannot re-enable external access.
 - Failures raise `QueryError` with a clear message (syntax error, unknown column, "query exceeded 10 s").
 
 **Retry loop:** on any `QueryError`, including a timeout, step 2 is called again with the failed SQL and the error text, up to `MAX_SQL_RETRIES` (default 2). A timeout message tells the model to simplify: add filters, avoid cross joins, aggregate earlier.

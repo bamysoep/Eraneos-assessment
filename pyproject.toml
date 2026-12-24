@@ -12,3 +12,8 @@ max-complexity = 8
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.pyright]
+include = ["talk_to_data", "tests", "app.py", "evals", "scripts"]
+venvPath = "."
+venv = ".venv"

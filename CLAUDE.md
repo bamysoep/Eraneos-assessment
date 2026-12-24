@@ -12,9 +12,10 @@ python -m evals.run                 # run the eval set against the pipeline
 pytest                              # unit tests (no LLM calls)
 ruff check . --fix                  # lint (PEP 8, imports, bugbear, ...)
 ruff format .                       # format (Black-compatible; the Python "Prettier")
+pyright                             # type check (same engine as Pylance)
 ```
 
-Run `ruff check .`, `ruff format --check .` and `pytest` before every commit.
+Run `ruff check .`, `ruff format --check .`, `pyright` and `pytest` before every commit.
 
 Needs `ANTHROPIC_API_KEY` in `.env` (see `.env.example`).
 

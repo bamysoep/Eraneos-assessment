@@ -26,5 +26,8 @@ def test_implementation_is_concrete_subclass(interface, impl):
 
 
 def test_interface_cannot_be_instantiated():
+    def instantiate(class_: type[object]) -> object:
+        return class_()
+
     with pytest.raises(TypeError):
-        LLMClient()
+        instantiate(LLMClient)

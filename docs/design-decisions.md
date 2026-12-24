@@ -56,7 +56,7 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Alternatives:** Regex/keyword blocklist (weak), DB user permissions (not available in DuckDB).
 - **Status:** Accepted.
 
-## D10: Query timeout via thread plus `interrupt()`
+## D10: Query timeout via timer thread plus `interrupt()`
 - **Why:** DuckDB has no built-in statement timeout.
 - **Status:** Accepted; verify with a deliberate cross join in the break log.
 

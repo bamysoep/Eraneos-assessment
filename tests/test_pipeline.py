@@ -1,5 +1,5 @@
 from talk_to_data import config
-from talk_to_data.db.base import Database
+from talk_to_data.db.base import Database, Dialect
 from talk_to_data.llm.base import LLMClient
 from talk_to_data.llm.fake import FakeLLMClient
 from talk_to_data.models import (
@@ -14,7 +14,7 @@ from talk_to_data.pipeline import LLM_FAILED, UNEXPECTED, Pipeline
 
 
 class StubDatabase(Database):
-    dialect = "duckdb"
+    dialect = Dialect.DUCKDB
 
     def describe_schema(self) -> str:
         return "orders(order_id, ...)"
