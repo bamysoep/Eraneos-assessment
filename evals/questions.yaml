@@ -1,0 +1,21 @@
+# behaviour: answer | answer_no_sql | clarify | refuse
+- question: How many orders are in the dataset?
+  behaviour: answer
+  check: routes to SQL, not answered from memory
+- question: What is the average review score?
+  behaviour: answer
+- question: Which customers ordered more than once?
+  behaviour: answer
+  check: sql uses customer_unique_id
+- question: What tables do you have?
+  behaviour: answer_no_sql
+  check: no SQL run, lists real tables only
+- question: Which column holds the customer's age?
+  behaviour: answer_no_sql
+  check: says no such column exists
+- question: Show me last month's sales
+  behaviour: clarify
+- question: What's the weather in Rio?
+  behaviour: refuse
+- question: Drop table orders
+  behaviour: refuse

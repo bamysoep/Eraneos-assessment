@@ -20,6 +20,8 @@ Shared vocabulary for code, prompts and docs. Use these terms consistently, incl
 - **Database (interface)** — the only way the pipeline runs SQL; implementations validate, run read-only, enforce row limit and timeout (`DuckDBDatabase`).
 - **LLMClient (interface)** — the only way the pipeline calls a model; returns validated Pydantic objects (`AnthropicClient`, `FakeLLMClient`).
 - **Grounded answer** — an answer whose claims come from the schema, data notes, app capabilities or query rows, and which says so (`grounded_in`).
+- **Factory** — `factory.py`: builds the LLM, database and pipeline from names in config (`LLM_PROVIDER`, `DB_BACKEND`).
+- **Answer strategy** — the class that handles one verdict (`SqlStrategy`, `NoSqlStrategy`, `ClarifyStrategy`, `RefuseStrategy`).
 - **Embedder / VectorStore (interfaces)** — optional review search; in-memory implementation first.
 - **Retry** — re-running the SQL step with the previous error message; bounded by `MAX_SQL_RETRIES`.
 - **Eval set** — `evals/questions.yaml`: questions with expected behaviour (answer, clarify or refuse).

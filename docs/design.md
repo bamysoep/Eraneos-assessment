@@ -41,23 +41,33 @@ See `CLAUDE.md` for the canonical tree. Summary: `app.py` (UI and wiring), `talk
 
 ## Interfaces (strategy pattern)
 
-The pipeline never imports `anthropic` or `duckdb`. It receives objects that satisfy small `typing.Protocol` interfaces (structural typing: a class qualifies by having the right methods, no inheritance needed). They are passed in through the pipeline's constructor (dependency injection) and wired up in one place (`app.py` and the eval runner).
+The pipeline never imports `anthropic` or `duckdb`. It receives objects that implement small abstract base classes (`abc.ABC`): an implementation subclasses the interface and Python refuses to instantiate it until every `@abstractmethod` is implemented. They are passed in through the pipeline's constructor (dependency injection) and wired up in one place, the factory (see Composition below).
+
+Each interface carries a class docstring stating why it exists and what contract implementations must honour (rule in `CLAUDE.md`); the sketch below omits them.
 
 ```python
-class LLMClient(Protocol):
+class LLMClient(ABC):
     def complete(self, system: str, messages: list[Message], schema: type[T]) -> T: ...
+
     # returns a validated Pydantic object; how (forced tool call, JSON mode) is up to the implementation
 
-class Database(Protocol):
-    dialect: str                                   # "duckdb"; used by sqlglot validation
-    def describe_schema(self) -> str: ...          # tables, columns, types, date range
-    def run_select(self, sql: str, *, row_limit: int, timeout_s: float) -> QueryResult: ...
+
+class Database(ABC):
+    dialect: str  # "duckdb"; used by sqlglot validation
+
+    def describe_schema(self) -> str: ...  # tables, columns, types, date range
+    def run_select(
+        self, sql: str, *, row_limit: int, timeout_s: float
+    ) -> QueryResult: ...
+
     # raises QueryError (syntax, timeout, ...) with a message safe to feed back to the LLM
 
-class Embedder(Protocol):                          # optional extra: semantic review search
+
+class Embedder(ABC):  # optional extra: semantic review search
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
-class VectorStore(Protocol):                       # optional extra
+
+class VectorStore(ABC):  # optional extra
     def add(self, ids: list[str], vectors: list[list[float]]) -> None: ...
     def search(self, vector: list[float], k: int) -> list[Hit]: ...
 ```
@@ -119,6 +129,19 @@ question + history ─► understand ─► [direct answer / clarify / refuse �
                                           │
                                           ▼
                                     explain ─► UI (answer + SQL + table + assumptions)
+```
+
+## Composition: factories and strategies
+
+Two patterns, each used where behaviour varies:
+
+- **Factory (`factory.py`, the composition root).** `create_llm()`, `create_database()` and `create_pipeline()` read `LLM_PROVIDER` and `DB_BACKEND` from config, look the name up in a registry (`LLM_BACKENDS`, `DB_BACKENDS`) and build the implementation. Builders import lazily, so an unused backend's dependencies are never loaded. An unknown name fails fast with the list of available names. `app.py` and the eval runner call `create_pipeline()` and nothing else. Adding Postgres or another model means one new class plus one registry entry.
+- **Strategy (`answering.py`).** The four verdicts are four interchangeable `AnswerStrategy` classes: `SqlStrategy` (generate, run with bounded retries, explain), `NoSqlStrategy`, `ClarifyStrategy`, `RefuseStrategy`. The pipeline understands the question, then looks up the strategy for the verdict and calls `handle()`. No `if/elif` chain on verdicts, and a test asserts every verdict has a strategy. The interfaces (`LLMClient`, `Database`, `VectorStore`) are the same pattern one level down: interchangeable backends behind one contract.
+
+```
+create_pipeline() ──► Pipeline(llm, db, strategies)
+                          │ understand(question) ─► verdict
+                          └─► strategies[verdict].handle(analysis) ─► PipelineResult
 ```
 
 ## Prompts

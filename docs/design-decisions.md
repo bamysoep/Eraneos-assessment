@@ -95,10 +95,10 @@ Format: **Decision** — Why — Alternatives considered — Status.
 
 ## D18: Interfaces for the LLM and the database (strategy pattern)
 
-- **Why:** Partner review feedback. The pipeline depends on small `typing.Protocol` interfaces (`LLMClient`, `Database`), not on `anthropic` or `duckdb`. Shows extensibility (swap Claude for another model, DuckDB for Postgres by adding one class), and enables tests and evals with a fake LLM and no network. Builds on the "keep LLM calls in one module" constraint of D7.
-- **Why Protocol, not ABC:** structural typing keeps implementations free of inheritance and is idiomatic modern Python; type checkers verify conformance.
+- **Why:** Partner review feedback. The pipeline depends on small abstract base classes (`abc.ABC`: `LLMClient`, `Database`), not on `anthropic` or `duckdb`. Shows extensibility (swap Claude for another model, DuckDB for Postgres by adding one class), and enables tests and evals with a fake LLM and no network. Builds on the "keep LLM calls in one module" constraint of D7.
+- **Why ABC, not Protocol:** the contract is explicit and enforced at runtime. A class that forgets an abstract method cannot be instantiated, and `isinstance` works. The cost is inheritance, which is acceptable for a handful of small interfaces. Protocol (structural typing) would also work and needs no inheritance.
 - **Details:** `Database` exposes `dialect`, so sqlglot validation is not hard-wired to DuckDB; DuckDB-specific hardening (D9, D10) lives in its implementation. Dependencies are injected via the pipeline constructor and wired in one place.
-- **Alternatives:** Concrete classes only (simpler, but harder to test and swap); abstract base classes (more ceremony).
+- **Alternatives:** Concrete classes only (simpler, but harder to test and swap); `typing.Protocol` (no inheritance, but conformance is only checked by a type checker).
 - **Risk:** Over-engineering. Mitigation: one interface per external dependency, each with 1–3 methods.
 - **Status:** Accepted.
 
@@ -121,6 +121,13 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Why:** Partner review feedback. Embedding the reviews at startup and searching with numpy cosine similarity needs no extra service, which is the simplest thing that works for a prototype; `Embedder` and `VectorStore` interfaces make swapping in a hosted store a one-class change. Cache embeddings to disk to limit the startup cost.
 - **Open detail:** embedding model. Anthropic has no embeddings API, and reviews are Portuguese, so a local multilingual model (e.g. via sentence-transformers) is the likely choice; it adds a heavy dependency and is a new skill.
 - **Status:** Accepted as a design; implementation optional.
+
+## D22: Factories compose the services; strategies handle the verdicts
+
+- **Why:** Partner feedback asked for extensibility. Interfaces alone still leave "who builds what" scattered. A factory module is the single composition root: backends are chosen by name from config, so swapping needs no code change in the app. Verdict handling as strategies replaces a `match` in the pipeline, keeps each behaviour small and separately testable, and a new behaviour is a new class.
+- **Alternatives:** Build objects directly in `app.py` (simpler, but every entry point repeats the wiring); a dependency-injection framework (overkill); keep the `match` on verdict (fine for four cases, but it grows).
+- **Risk:** Over-engineering for a prototype. Mitigation: registries are plain dicts, strategies are tiny classes, no framework.
+- **Status:** Accepted.
 
 ## Open questions
 - Which extra beyond the eval set (semantic review search, chart)?

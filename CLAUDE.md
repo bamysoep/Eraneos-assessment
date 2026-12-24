@@ -33,7 +33,9 @@ talk_to_data/           # the pipeline; plain Python, no Streamlit imports
   understand.py         # step 1: route (4 verdicts) + rewrite to standalone question
   generate_sql.py       # step 2
   explain.py            # step 3 + number-grounding check
-  pipeline.py           # orchestrates the steps and retry loop; takes llm + db as arguments
+  answering.py          # AnswerStrategy per verdict (SQL with retries, no-SQL, clarify, refuse)
+  pipeline.py           # understand, then delegates to the verdict's strategy; never raises
+  factory.py            # composition root: create_llm / create_database / create_pipeline
 scripts/load_data.py    # CSVs → typed DuckDB tables
 evals/                  # questions.yaml + run.py (expected behaviour per question)
 tests/                  # mirrors talk_to_data/ paths
@@ -53,7 +55,8 @@ docs/                   # design, decisions, process log, break log (see below)
 
 - **PEP 8** enforced by ruff (config in `pyproject.toml`); formatting is whatever `ruff format` outputs, so never hand-format or argue about style. No lint suppressions without a one-line reason.
 - Functions ≤ 20 lines, nesting ≤ 2 levels. Type hints everywhere; Pydantic at every LLM boundary.
-- **Depend on interfaces.** Pipeline code uses `LLMClient` and `Database` (`typing.Protocol`), never `anthropic` or `duckdb` directly. Implementations are injected in `app.py` and the eval runner. Add an interface only for an external dependency.
+- **Every `ABC` and abstract base class has a class docstring that answers two questions:** (1) why does this interface exist — what variation does it hide? (2) what contract must every implementation honour? Don't restate the class name or list its methods ("Interface for search engines" is bad). One or two sentences. Example: *"Vector databases (Pinecone, Qdrant) differ significantly in their APIs. This interface lets the search pipeline swap backends through config without touching retrieval logic."*
+- **Depend on interfaces.** Pipeline code uses `LLMClient` and `Database` (abstract base classes, `abc.ABC`), never `anthropic` or `duckdb` directly. Build implementations only in `factory.py` (registries keyed by config name); `app.py` and the eval runner call `create_pipeline()`. One strategy class per verdict in `answering.py`. Add an interface only for an external dependency.
 - **All prompt text lives in `talk_to_data/prompts.py`**, composed from shared blocks. No prompt strings anywhere else.
 - **Never answer from memory.** Answers without SQL must be grounded in schema, data notes or app capabilities (see "Hallucination guardrails" in `docs/design.md`).
 - Treat LLM output and review text as untrusted: validate SQL, never execute anything else, never put secrets in prompts or logs.
