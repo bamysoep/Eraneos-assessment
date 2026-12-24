@@ -163,6 +163,18 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Trade-off:** A broad `except Exception` at one boundary can hide bugs. Mitigation: it logs the full traceback, and a test checks that secrets in the exception do not reach the message.
 - **Status:** Accepted.
 
+## D25: Z AI as the free provider, behind `LLMClient`, in JSON mode
+
+- **Why:** The Anthropic key from Eraneos had not arrived, so nothing had run against a real model. Z AI offers free models without a credit card and has no stated daily cap.
+- **Details:**
+  - `ZAIClient` posts to Z AI's chat-completions endpoint (`BASE_URL` in the client) with `requests` (already a dependency; no new SDK) and `response_format: json_object`.
+  - Z AI's free models do not reliably support schema-constrained output, so the JSON schema goes into the system prompt and the reply is validated with Pydantic. A bad reply becomes `LLMError`, like every other failure (D24).
+  - Selected with `LLM_PROVIDER=zai` and `LLM_API_KEY`. The model is whatever `LLM_MODEL` says, default `glm-4.7-flash` (`config.DEFAULT_MODELS`).
+  - The client retries 429/5xx with backoff, because the free tier answers "temporarily overloaded" under load.
+- **Alternatives:** One generic OpenAI-compatible client so Groq or Gemini could be swapped in by config (more flexible, but we only want Z AI for now; can be generalised later by making the base URL a setting); the `openai` SDK (extra dependency for one POST).
+- **Trade-off:** Small free models route and write SQL worse than Sonnet, and JSON mode only guarantees valid JSON, not the right shape. Goal for now is that the whole pipeline runs end to end, not answer quality.
+- **Status:** Accepted. Verified by a real run: 5 of 10 evals passed, the rest hit provider overload.
+
 ## Open questions
 
 - Which extra beyond the eval set (semantic review search, chart)?

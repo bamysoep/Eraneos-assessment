@@ -20,6 +20,12 @@ def _anthropic() -> LLMClient:
     return AnthropicClient()
 
 
+def _zai() -> LLMClient:
+    from talk_to_data.llm.zai_client import ZAIClient
+
+    return ZAIClient()
+
+
 def _duckdb() -> Database:
     from talk_to_data.db.duckdb_db import DuckDBDatabase
 
@@ -28,7 +34,10 @@ def _duckdb() -> Database:
 
 T = TypeVar("T")
 
-LLM_BACKENDS: dict[str, Callable[[], LLMClient]] = {"anthropic": _anthropic}
+LLM_BACKENDS: dict[str, Callable[[], LLMClient]] = {
+    "anthropic": _anthropic,
+    "zai": _zai,
+}
 DB_BACKENDS: dict[str, Callable[[], Database]] = {"duckdb": _duckdb}
 
 

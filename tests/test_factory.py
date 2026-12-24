@@ -20,3 +20,9 @@ def test_registered_backend_is_built(monkeypatch):
 def test_every_verdict_has_a_strategy():
     strategies = default_strategies(FakeLLMClient([]), StubDatabase())
     assert set(strategies) == set(Verdict)
+
+
+def test_zai_provider_is_registered():
+    from talk_to_data.llm.zai_client import ZAIClient
+
+    assert isinstance(factory.create_llm("zai"), ZAIClient)

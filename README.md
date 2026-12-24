@@ -17,14 +17,14 @@ python -m scripts.load_data          # downloads the Kaggle CSVs, builds data/ol
 streamlit run app.py                 # chat UI at http://localhost:8501
 ```
 
-Instead of a key in `.env` you can sign in with `ant auth login`. The dataset downloads through `kagglehub` and needs no Kaggle login.
+Instead of a key in `.env` you can sign in with `ant auth login`. With no Anthropic key, the free Z AI provider works too (see the commented example in `.env.example` and D25). The dataset downloads through `kagglehub` and needs no Kaggle login.
 
 Other commands:
 
 ```bash
 python -m evals.run                  # 10 eval cases against the real model (costs a little)
 python -m evals.run --only count-orders follow-up
-pytest                               # 96 tests, offline, no key needed
+pytest                               # 111 tests, offline, no key needed
 ruff check . && ruff format --check . && pyright
 ```
 
@@ -56,7 +56,7 @@ question + chat history
 
 ## Status and limits
 
-- **Built without a live model.** I did not have an API key while building, so all 96 tests use a fake LLM. The model's real routing, SQL quality and grounding false alarms are not measured yet; the eval set exists to measure them. Treat the break log rows marked TBD as untested.
+- **Built without a live model.** I did not have an API key while building, so all 111 tests use a fake LLM or fake HTTP. The model's real routing, SQL quality and grounding false alarms are not measured yet; the eval set exists to measure them. Treat the break log rows marked TBD as untested.
 - The database layer is verified against the real data: read-only, file access blocked, timeout, row limit.
 - Semantic search over review text and a prediction model are not built. The vector-store interfaces are designed (D21) but only stubbed.
 - The number check is a safety net, not proof: it catches invented figures, not wrong use of real ones (D20 lists what it does not do).

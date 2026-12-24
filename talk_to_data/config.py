@@ -14,7 +14,12 @@ KAGGLE_DATASET = "olistbr/brazilian-ecommerce"
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "anthropic")
 DB_BACKEND = os.environ.get("DB_BACKEND", "duckdb")
 
-LLM_MODEL = os.environ.get("LLM_MODEL", "claude-sonnet-5-5")
+# LLM_MODEL in .env overrides the default for the chosen provider.
+DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "zai": "glm-4.7-flash"}
+LLM_MODEL = os.environ.get("LLM_MODEL") or DEFAULT_MODELS.get(LLM_PROVIDER, "")
+
+# Only used by the zai provider; the Anthropic SDK reads ANTHROPIC_API_KEY itself.
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 
 # Thinking tokens count towards max_tokens, so leave room beyond the JSON reply.
 LLM_MAX_TOKENS = 16000
