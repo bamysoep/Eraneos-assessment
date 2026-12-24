@@ -17,7 +17,7 @@ Natural-language question → SQL → result → natural-language answer, over t
 ## Technical highlight (candidates)
 
 1. Understand step that routes (answer / clarify / refuse) and rewrites follow-ups into standalone questions, before any SQL exists.
-2. Locked-down executor: sqlglot validation + DuckDB with external access disabled + timeout.
+2. Locked-down SQL execution: sqlglot validation + DuckDB with external access disabled + timeout.
 3. Eval harness that checks behaviour (answer, clarify, refuse), not just SQL text.
 
 ## Stack
@@ -26,16 +26,45 @@ Natural-language question → SQL → result → natural-language answer, over t
 |---|---|
 | Storage | DuckDB (single file `data/olist.duckdb`, built from the Kaggle CSVs with explicit column types) |
 | Data download | `kagglehub.dataset_download` |
-| LLM | Anthropic Claude via the Anthropic SDK directly (D7) |
+| LLM | Behind an `LLMClient` interface; first implementation: Anthropic SDK directly (D7, D18) |
 | LLM I/O contracts | Pydantic models; structured output via forced tool call (D8) |
-| SQL validation | sqlglot (D9) |
+| Database | Behind a `Database` interface; first implementation: DuckDB (D18) |
+| SQL validation | sqlglot, dialect taken from the `Database` (D9) |
+| Vector search (optional extra) | `Embedder` + `VectorStore` interfaces; in-memory implementation first (D21) |
 | Frontend | Streamlit (chat UI + result table) |
 
 New skills claimed: DuckDB, sqlglot, structured output / forced tool use, eval-driven prompt iteration, agentic workflow with context files (CLAUDE.md, CONTEXT.md, decision log).
 
 ## Folder structure
 
-See `CLAUDE.md` for the canonical tree. Summary: `app.py` (UI), `talk_to_data/` (pipeline, `llm.py` is the only anthropic import, `executor.py` the only SQL runner, prompts in `prompts/*.md`), `scripts/load_data.py`, `evals/`, `tests/`, `docs/`.
+See `CLAUDE.md` for the canonical tree. Summary: `app.py` (UI and wiring), `talk_to_data/` (pipeline steps depend only on interfaces), `talk_to_data/llm/`, `db/` and `vectorstore/` (one interface plus implementations each), `talk_to_data/prompts.py` (every prompt, in one place), `scripts/load_data.py`, `evals/`, `tests/`, `docs/`.
+
+## Interfaces (strategy pattern)
+
+The pipeline never imports `anthropic` or `duckdb`. It receives objects that satisfy small `typing.Protocol` interfaces (structural typing: a class qualifies by having the right methods, no inheritance needed). They are passed in through the pipeline's constructor (dependency injection) and wired up in one place (`app.py` and the eval runner).
+
+```python
+class LLMClient(Protocol):
+    def complete(self, system: str, messages: list[Message], schema: type[T]) -> T: ...
+    # returns a validated Pydantic object; how (forced tool call, JSON mode) is up to the implementation
+
+class Database(Protocol):
+    dialect: str                                   # "duckdb"; used by sqlglot validation
+    def describe_schema(self) -> str: ...          # tables, columns, types, date range
+    def run_select(self, sql: str, *, row_limit: int, timeout_s: float) -> QueryResult: ...
+    # raises QueryError (syntax, timeout, ...) with a message safe to feed back to the LLM
+
+class Embedder(Protocol):                          # optional extra: semantic review search
+    def embed(self, texts: list[str]) -> list[list[float]]: ...
+
+class VectorStore(Protocol):                       # optional extra
+    def add(self, ids: list[str], vectors: list[list[float]]) -> None: ...
+    def search(self, vector: list[float], k: int) -> list[Hit]: ...
+```
+
+Implementations: `AnthropicClient`, `DuckDBDatabase`, `InMemoryVectorStore` (numpy cosine similarity, index built at startup and cached to disk). Tests and evals use `FakeLLMClient` (canned responses, no network) and a small in-memory DuckDB. Swapping to another LLM, Postgres or Pinecone means adding one class, not touching the pipeline. That is the extensibility story for the presentation.
+
+Semantic search over the (Portuguese) review text is an optional extra: hybrid with SQL, a multilingual embedding model behind `Embedder`, and a new route in the pipeline. Review text reaching the LLM is untrusted input (D21).
 
 ## Data
 
@@ -56,13 +85,13 @@ Join keys: `orders.customer_id = customers.customer_id`, `order_reviews.order_id
 
 ## Architecture
 
-Three single-purpose LLM steps, each with a Pydantic request/response model, plus a non-LLM executor:
+Three single-purpose LLM steps, each with a Pydantic request/response model, plus non-LLM SQL execution:
 
 1. **Understand** (`understand.py`)
-   Input: user question + chat history.
+   Input: user question + chat history + schema prompt and data notes (so it can tell schema questions from data questions).
    Output: `QuestionAnalysis` — verdict, a **standalone question** (history resolved, so step 2 needs no history), a clarifying question or direct answer when needed, and stated assumptions. Verdicts:
    - `answerable_with_sql` — needs the data; continues to step 2.
-   - `answerable_without_sql` — about the dataset or app itself (tables, columns, metric definitions, what the app can do, greetings). Answered directly from the schema prompt and `data_notes.md`; steps 2–3 are skipped.
+   - `answerable_without_sql` — chit-chat, or a question about the dataset or app itself (tables, columns, metric definitions, what the app can do). Never queries. Answered under the grounding rules below; steps 2–3 are skipped.
    - `needs_clarification` — ambiguous; returns a clarifying question.
    - `out_of_scope` — unrelated to the data (weather) or data the dataset doesn't contain (customer age); refuses and, where possible, says what the data does offer.
 2. **Generate SQL** (`generate_sql.py`)
@@ -72,25 +101,43 @@ Three single-purpose LLM steps, each with a Pydantic request/response model, plu
    Input: standalone question, executed SQL, truncated result rows.
    Output: `Answer` — answer text, assumptions, caveats. Trivial single-value results may use a template instead of an LLM call (optimisation, only if latency hurts).
 
-**Executor** (`executor.py`, no LLM):
+**SQL execution** (the `Database` interface, no LLM). Shared code in `db/validate.py`, DuckDB specifics in `db/duckdb_db.py`:
 
-- Parse with sqlglot; reject anything that is not a single `SELECT` (or `WITH … SELECT`).
-- Open DuckDB `read_only=True` with `enable_external_access=false`, so `read_csv('/etc/passwd')` and `COPY` fail even if validation misses them.
-- Use `conn.cursor()` per query (a shared connection is not thread-safe under Streamlit reruns).
-- Row limit (wrap or append `LIMIT`) and timeout: DuckDB has no native query timeout, so run in a worker thread and call `conn.interrupt()` from a timer.
-- Return rows or a typed error.
+- Parse with sqlglot (using `Database.dialect`); reject anything that is not a single `SELECT` (or `WITH … SELECT`).
+- DuckDB: open `read_only=True` with `enable_external_access=false`, so `read_csv('/etc/passwd')` and `COPY` fail even if validation misses them.
+- DuckDB: use `conn.cursor()` per query (a shared connection is not thread-safe under Streamlit reruns).
+- Row limit (wrap or append `LIMIT`) and **timeout**: DuckDB has no native query timeout, so run in a worker thread and call `conn.interrupt()` from a timer.
+- Failures raise `QueryError` with a clear message (syntax error, unknown column, "query exceeded 10 s").
 
-On error, step 2 is retried with the error message, up to `MAX_SQL_RETRIES` (default 2).
+**Retry loop:** on any `QueryError`, including a timeout, step 2 is called again with the failed SQL and the error text, up to `MAX_SQL_RETRIES` (default 2). A timeout message tells the model to simplify: add filters, avoid cross joins, aggregate earlier.
 
 ```bash
 question + history ─► understand ─► [direct answer / clarify / refuse → UI]
                           │ standalone question
                           ▼
-                     generate_sql ─► executor ─► error? ─► retry generate_sql (bounded)
+                     generate_sql ─► Database.run_select ─► error/timeout? ─► retry generate_sql with the error (bounded)
                                           │
                                           ▼
                                     explain ─► UI (answer + SQL + table + assumptions)
 ```
+
+## Prompts
+
+All prompt text lives in one module, `talk_to_data/prompts.py`, as shared building blocks plus one composition function per step:
+
+- Blocks: `ROLE`, `SCHEMA` (from `Database.describe_schema()`), `DATA_NOTES` (loaded from `data_notes.md`), `GROUNDING_RULES`, `OUTPUT_RULES`.
+- Composers: `understand_prompt(...)`, `sql_prompt(...)`, `explain_prompt(...)`, each assembled from the blocks, so a rule such as the grounding rules is written once (DRY) and changed in one place.
+- No prompt strings anywhere else; the step modules only call these functions.
+
+## Hallucination guardrails
+
+The main failure mode is routing to `answerable_without_sql` and then letting the answering code invent something. Defences:
+
+1. **Grounded answers only.** The no-SQL answer is generated from a fixed context (schema, data notes, app capabilities) and the `GROUNDING_RULES`: use only the provided context; if it isn't there, say you don't know and offer to query the data; never state a number, date, count or trend without a query.
+2. **Cite the source.** `Answer` has a `grounded_in` field (`schema`, `data_notes`, `app_capabilities`, `query_result`). A no-SQL answer with an empty `grounded_in` is rejected and replaced by a safe fallback.
+3. **Bias the router towards SQL.** In the understand prompt: anything asking about quantities, rankings, trends or specific records is `answerable_with_sql`, even if it sounds simple. Chit-chat gets a short reply that makes no claims about the data.
+4. **Numbers must come from rows.** After the explain step, a cheap programmatic check extracts numbers from the answer and verifies each appears in the result rows (allowing rounding); otherwise flag the answer or re-run explain once.
+5. **Eval cases** for this: "how many orders are there?" must route to SQL; "what's the average review score?" must not be answered from memory; chit-chat must not include data claims; "which column holds customer age?" must say it doesn't exist.
 
 ## Frontend
 
@@ -101,7 +148,7 @@ question + history ─► understand ─► [direct answer / clarify / refuse �
 
 ## Safety and robustness
 
-- Executor protections above; row limit; timeout.
+- SQL protections above; row limit; timeout with the error fed back into the retry.
 - Clarifying questions for ambiguity; stated assumptions otherwise.
 - Bounded retries on SQL errors; a final failure produces an honest "couldn't answer" message, never a made-up number.
 - Explain step sees only real result rows. If review text is ever passed to an LLM (semantic search extra), treat it as untrusted (prompt injection).

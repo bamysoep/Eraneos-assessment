@@ -42,8 +42,8 @@ Format: **Decision** — Why — Alternatives considered — Status.
   - Prebuilt SQL agents hide the prompts and control flow, which works against owning and explaining the code.
   - The API has changed repeatedly, and it adds heavy dependencies for roughly 50 lines of SDK code.
 - **Alternatives:** PydanticAI (typed outputs, multi-provider, light; good second choice and a possible new skill), Instructor, LiteLLM, local models via Ollama (free, but weaker at SQL).
-- **Constraint:** keep all LLM calls in one small module, so the provider or library can be swapped later.
-- **Revisit if:** we add semantic search over reviews and want ready-made embedding/vector-store integrations (DuckDB vector search is the first thing to try).
+- **Constraint:** all LLM calls go through the `LLMClient` interface (D18), so the provider or library can be swapped later.
+- **Revisit if:** semantic search over reviews needs ready-made embedding integrations (see D21).
 - **Status:** Accepted.
 
 ## D8: Structured output via forced tool call
@@ -69,9 +69,9 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Why:** Most wrong answers on this dataset come from ambiguous terms (revenue, late, customer, "last month"), not from SQL syntax. Definitions live in `data_notes.md` and the data's min/max dates are injected at prompt build time.
 - **Status:** Accepted.
 
-## D13: Eval set is in scope; semantic review search is not (yet)
-- **Why:** An eval set measures quality and supports the reflection part of the assessment; it is cheap. Semantic search adds an embedding pipeline and prompt-injection surface; do it only if time remains.
-- **Status:** Accepted; revisit after core loop and evals work.
+## D13: Eval set is in scope; semantic review search is the next extra
+- **Why:** An eval set measures quality and supports the reflection part of the assessment; it is cheap. Semantic search adds an embedding pipeline and prompt-injection surface (see D21); do it after the core loop and evals work, and only if time remains.
+- **Status:** Accepted.
 
 ## D14: Documentation and context files as part of the deliverable
 - **Why:** The assessment grades process and reflection. `CLAUDE.md` / `AGENTS.md`, `CONTEXT.md`, this log, `process-log.md` and `break-log.md` keep AI sessions consistent and are the evidence for the presentation. Structure inspired by the baseui-monorepo conventions (CLAUDE.md + CONTEXT.md glossary + decision records), scaled down.
@@ -83,7 +83,7 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Status:** Accepted.
 
 ## D16: ruff for linting and formatting, PEP 8, DRY
-- **Why:** One fast tool replaces flake8, isort and Black, and gives AI-written code an objective style check. DRY is a stated principle; the module boundaries (`llm.py`, `executor.py`, `config.py`, `prompts/`) are the single sources of truth. DRY is applied once a second real use exists, which avoids premature abstraction and keeps KISS.
+- **Why:** One fast tool replaces flake8, isort and Black, and gives AI-written code an objective style check. DRY is a stated principle; the module boundaries (`LLMClient`, `Database`, `config.py`, `prompts.py`) are the single sources of truth. DRY is applied once a second real use exists, which avoids premature abstraction and keeps KISS.
 - **Alternatives:** flake8 + Black + isort (three tools), pylint (slow, noisy). Prettier does not handle Python.
 - **Status:** Accepted.
 
@@ -93,7 +93,37 @@ Format: **Decision** — Why — Alternatives considered — Status.
 - **Trade-off:** The understand prompt must see the schema prompt and data notes, so it is larger.
 - **Status:** Accepted.
 
+## D18: Interfaces for the LLM and the database (strategy pattern)
+
+- **Why:** Partner review feedback. The pipeline depends on small `typing.Protocol` interfaces (`LLMClient`, `Database`), not on `anthropic` or `duckdb`. Shows extensibility (swap Claude for another model, DuckDB for Postgres by adding one class), and enables tests and evals with a fake LLM and no network. Builds on the "keep LLM calls in one module" constraint of D7.
+- **Why Protocol, not ABC:** structural typing keeps implementations free of inheritance and is idiomatic modern Python; type checkers verify conformance.
+- **Details:** `Database` exposes `dialect`, so sqlglot validation is not hard-wired to DuckDB; DuckDB-specific hardening (D9, D10) lives in its implementation. Dependencies are injected via the pipeline constructor and wired in one place.
+- **Alternatives:** Concrete classes only (simpler, but harder to test and swap); abstract base classes (more ceremony).
+- **Risk:** Over-engineering. Mitigation: one interface per external dependency, each with 1–3 methods.
+- **Status:** Accepted.
+
+## D19: All prompts in one module, composed from shared blocks
+
+- **Why:** Partner review feedback. Scattered prompt files make it hard to see what the model is told and let rules drift (the same grounding rule copied three times). One `prompts.py` with reusable blocks and one composer per step keeps a single source of truth (DRY) and makes prompt review and eval-driven iteration easier.
+- **Note:** `data_notes.md` stays as data knowledge that `prompts.py` embeds.
+- **Alternatives:** Markdown prompt files (nicer to edit long text, but scattered); a prompt template library (extra dependency).
+- **Status:** Accepted.
+
+## D20: Grounding rules and checks against hallucination
+
+- **Why:** Partner review feedback: the typical failure is routing to "answer without a query" and then letting the answering step make something up. Defences: grounded context only, a mandatory `grounded_in` citation field, router bias towards SQL, a programmatic check that numbers in an answer appear in the result rows, and dedicated eval cases. Full list in `design.md`.
+- **Alternatives:** Trust the prompt alone (not enough); a second LLM as verifier (more cost and latency; fallback if the programmatic check proves too weak).
+- **Trade-off:** Some valid no-SQL answers will be rejected in favour of a safe fallback. Accepted: a refusal is cheaper than a wrong claim.
+- **Status:** Accepted.
+
+## D21: Semantic review search, if built, uses an in-memory vector store behind interfaces
+
+- **Why:** Partner review feedback. Embedding the reviews at startup and searching with numpy cosine similarity needs no extra service, which is the simplest thing that works for a prototype; `Embedder` and `VectorStore` interfaces make swapping in a hosted store a one-class change. Cache embeddings to disk to limit the startup cost.
+- **Open detail:** embedding model. Anthropic has no embeddings API, and reviews are Portuguese, so a local multilingual model (e.g. via sentence-transformers) is the likely choice; it adds a heavy dependency and is a new skill.
+- **Status:** Accepted as a design; implementation optional.
+
 ## Open questions
 - Which extra beyond the eval set (semantic review search, chart)?
-- Exact value of `MAX_SQL_RETRIES` (start at 2).
+- Exact value of `MAX_SQL_RETRIES` (start at 2) and `QUERY_TIMEOUT_S` (start at 10).
+- Embedding model for the optional review search.
 - Interpret "last month" relative to the data's last date, or always clarify? (Try both; record in the break log.)

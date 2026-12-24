@@ -17,7 +17,10 @@ Shared vocabulary for code, prompts and docs. Use these terms consistently, incl
 - **Question analysis** — output of step 1: verdict (`answerable_with_sql`, `answerable_without_sql`, `needs_clarification`, `out_of_scope`), a standalone rewritten question, and stated assumptions.
 - **Standalone question** — the user's question rewritten so it needs no chat history (resolves "and for 2017?").
 - **Schema prompt** — table/column/join-key text plus `data_notes.md`, given to the SQL step.
-- **Executor** — the only code that runs SQL: validates, runs read-only, enforces row limit and timeout.
+- **Database (interface)** — the only way the pipeline runs SQL; implementations validate, run read-only, enforce row limit and timeout (`DuckDBDatabase`).
+- **LLMClient (interface)** — the only way the pipeline calls a model; returns validated Pydantic objects (`AnthropicClient`, `FakeLLMClient`).
+- **Grounded answer** — an answer whose claims come from the schema, data notes, app capabilities or query rows, and which says so (`grounded_in`).
+- **Embedder / VectorStore (interfaces)** — optional review search; in-memory implementation first.
 - **Retry** — re-running the SQL step with the previous error message; bounded by `MAX_SQL_RETRIES`.
 - **Eval set** — `evals/questions.yaml`: questions with expected behaviour (answer, clarify or refuse).
 - **Break attempt** — a deliberate attempt to make the app fail, recorded in `docs/break-log.md`.
