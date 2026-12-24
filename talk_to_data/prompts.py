@@ -160,6 +160,14 @@ def explain_input(question: str, sql: str, rows_json: str, truncated: bool) -> s
     )
 
 
+def explain_correction(numbers: list[str]) -> str:
+    """Asks the explain step to redo an answer whose figures are not in the rows."""
+    return (
+        f"These numbers do not appear in the result rows: {', '.join(numbers)}. "
+        "Rewrite the answer using only numbers from the rows."
+    )
+
+
 def no_sql_answer_prompt(schema: str) -> str:
     return _compose(
         ROLE,
